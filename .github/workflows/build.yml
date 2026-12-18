@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'run: unzip GraphiteGreenLauncher_FIXED.zip -d project' 
+      - 'run:unzip GraphiteGreenLauncher_FIXED.zip -d project' 
       - '.github/workflows/build.yml'
 jobs
   build:
