@@ -5,10 +5,9 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'GraphiteGreenLauncher_Source.zip'
+      - 'run: unzip GraphiteGreenLauncher_FIXED.zip -d project' 
       - '.github/workflows/build.yml'
-
-jobs:
+jobs
   build:
     runs-on: ubuntu-latest
 
