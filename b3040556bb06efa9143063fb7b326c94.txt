@@ -1,0 +1,231 @@
+package ru.graphitegreen.launcher
+
+import android.app.Activity
+import android.os.Bundle
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextClock
+import android.widget.TextView
+import android.widget.Toast
+import android.content.pm.ResolveInfo
+import android.text.Editable
+import android.text.TextWatcher
+import android.util.TypedValue
+
+class HomeActivity : Activity() {
+    private val bg = Color.rgb(22, 27, 24)
+    private val panel = Color.rgb(34, 42, 37)
+    private val green = Color.rgb(155, 231, 176)
+    private val muted = Color.rgb(170, 183, 174)
+    private lateinit var appGrid: GridLayout
+    private lateinit var search: EditText
+    private var apps: List<ResolveInfo> = emptyList()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        window.navigationBarColor = Color.rgb(17, 21, 19)
+        window.decorView.systemUiVisibility = 0
+
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(28), dp(22), dp(12))
+            setBackgroundColor(bg)
+        }
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val brand = TextView(this).apply {
+            text = "GRAPHITE"
+            setTextColor(green)
+            textSize = 12f
+            letterSpacing = 0.18f
+            setTypeface(null, Typeface.BOLD)
+        }
+        val spacer = View(this)
+        val day = TextView(this).apply {
+            text = "GREEN  •  HOME"
+            setTextColor(muted)
+            textSize = 10f
+            letterSpacing = 0.10f
+        }
+        top.addView(brand)
+        top.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(day)
+        page.addView(top)
+
+        val clock = TextClock(this).apply {
+            format12Hour = "HH:mm"
+            format24Hour = "HH:mm"
+            textSize = 62f
+            setTextColor(Color.WHITE)
+            letterSpacing = -0.04f
+            setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL))
+            includeFontPadding = false
+        }
+        val clockLp = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26) }
+        page.addView(clock, clockLp)
+
+        val date = TextClock(this).apply {
+            format12Hour = "EEEE, d MMMM"
+            format24Hour = "EEEE, d MMMM"
+            textSize = 14f
+            setTextColor(muted)
+            setPadding(0, dp(4), 0, dp(18))
+        }
+        page.addView(date)
+
+        val pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = rounded(panel, 22)
+        }
+        val weatherDot = TextView(this).apply {
+            text = "☼"
+            textSize = 22f
+            setTextColor(green)
+        }
+        val weatherText = TextView(this).apply {
+            text = "ПОГОДА     Добавьте виджет погоды"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), 0, 0, 0)
+        }
+        pill.addView(weatherDot)
+        pill.addView(weatherText)
+        page.addView(pill)
+
+        val section = TextView(this).apply {
+            text = "Приложения"
+            textSize = 22f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, dp(26), 0, dp(12))
+        }
+        page.addView(section)
+
+        search = EditText(this).apply {
+            hint = "Поиск приложений"
+            setHintTextColor(muted)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            singleLine = true
+            setPadding(dp(16), 0, dp(16), 0)
+            background = rounded(panel, 18)
+        }
+        page.addView(search, LinearLayout.LayoutParams(-1, dp(50)))
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        appGrid = GridLayout(this).apply {
+            columnCount = 4
+            useDefaultMargins = false
+            setPadding(0, dp(16), 0, dp(30))
+        }
+        scroll.addView(appGrid)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(page)
+
+        apps = loadApps()
+        renderApps("")
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderApps(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+    }
+
+    private fun loadApps(): List<ResolveInfo> {
+        val intent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
+        return packageManager.queryIntentActivities(intent, 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+    }
+
+    private fun renderApps(query: String) {
+        appGrid.removeAllViews()
+        val filtered = apps.filter {
+            it.loadLabel(packageManager).toString().contains(query, ignoreCase = true)
+        }
+        filtered.forEach { info ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(8), dp(3), dp(10))
+                isClickable = true
+                isFocusable = true
+                background = selectableBackground()
+                setOnClickListener { launch(info) }
+            }
+            val icon = ImageView(this).apply {
+                setImageDrawable(info.loadIcon(packageManager))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            item.addView(icon, LinearLayout.LayoutParams(dp(46), dp(46)))
+            val label = TextView(this).apply {
+                text = info.loadLabel(packageManager)
+                setTextColor(Color.WHITE)
+                textSize = 10.5f
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(6), 0, 0)
+            }
+            item.addView(label, LinearLayout.LayoutParams(-1, dp(34)))
+            val lp = GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(92)
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            }
+            appGrid.addView(item, lp)
+        }
+        if (filtered.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "Ничего не найдено"
+                setTextColor(muted)
+                textSize = 14f
+                setPadding(dp(4), dp(20), 0, 0)
+            }
+            appGrid.addView(empty)
+        }
+    }
+
+    private fun launch(info: ResolveInfo) {
+        val launch = packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)
+        if (launch != null) {
+            try { startActivity(launch) }
+            catch (_: Exception) { Toast.makeText(this, "Не удалось открыть приложение", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    private fun rounded(color: Int, radius: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun selectableBackground(): android.graphics.drawable.Drawable {
+        val out = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
+        return if (out.resourceId != 0) getDrawable(out.resourceId)!! else rounded(panel, 12)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}
